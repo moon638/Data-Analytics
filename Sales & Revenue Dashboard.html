@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sales & Revenue Dashboard</title>
+<meta name="claude:search" content="Interactive sales and revenue analysis dashboard. Load an Excel or CSV file, or explore built-in sample data, to see total revenue, orders, average order value, monthly trends, top products, top customers and regional split. Year, region and category slicers filter every chart, and an insights panel summarises the results. Similar to a Power BI sales report.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f2f4f3;--card:#fff;--tx:#18212b;--mut:#66727f;--bd:#dde3e0;--c1:#0f766e;--c2:#d98a1c;--c3:#3b5bdb;--c4:#c2410c;--c5:#7c5cc4;--up:#0f766e;--dn:#b42318;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--card:#18212a;--tx:#e8edf1;--mut:#93a1ae;--bd:#2a3541;--c1:#2dd4bf;--c2:#f2b04a;--c3:#7c9cff;--c4:#fb923c;--c5:#b69cf2;--up:#2dd4bf;--dn:#ff8a7a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161c;--card:#18212a;--tx:#e8edf1;--mut:#93a1ae;--bd:#2a3541;--c1:#2dd4bf;--c2:#f2b04a;--c3:#7c9cff;--c4:#fb923c;--c5:#b69cf2;--up:#2dd4bf;--dn:#ff8a7a;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:16px}
+h1{font-size:22px;margin:0;font-weight:600}h2{font-size:14px;margin:0 0 10px;font-weight:600}
+.sub{color:var(--mut);font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,.btn{font:inherit;font-size:13px;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:7px 10px;cursor:pointer}
+.btn.p{background:var(--c1);color:#fff;border-color:var(--c1)}
+:root[data-theme="dark"] .btn.p{color:#06201c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.p{color:#06201c}}
+select:focus-visible,.btn:focus-visible{outline:2px solid var(--c3);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.kpi b{display:block;font-size:24px;font-weight:600;margin-top:2px}.kpi span{font-size:12.5px;color:var(--mut)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+.g8{grid-column:span 8}.g4{grid-column:span 4}.g6{grid-column:span 6}
+@media (max-width:820px){.g8,.g4,.g6{grid-column:span 12}}
+.ch{position:relative;height:260px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}td{padding:7px 4px;border-bottom:1px solid var(--bd)}
+td:last-child{text-align:right}tr:last-child td{border:0}
+.sh{height:5px;background:var(--bd);border-radius:3px;margin-top:4px}.sh i{display:block;height:100%;background:var(--c1);border-radius:3px}
+ul{margin:0;padding-left:18px}li{margin:6px 0}
+#msg{font-size:13px;color:var(--dn);margin:0 0 10px;min-height:0}
+.hint{font-size:12.5px;color:var(--mut);margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><h1>Sales & revenue dashboard</h1><div class="sub" id="src"></div></div>
+ <div class="bar">
+  <select id="fy" aria-label="Year"></select><select id="fr" aria-label="Region"></select><select id="fc" aria-label="Category"></select>
+  <label class="btn p" for="file">Load Excel or CSV</label><input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
+  <button class="btn" id="smp">Use sample data</button>
+ </div>
+</header>
+<p id="msg" role="alert"></p>
+<section class="kpis" id="kpis"></section>
+<section class="grid">
+ <div class="card g8"><h2>Monthly revenue</h2><div class="ch"><canvas id="c1"></canvas></div></div>
+ <div class="card g4"><h2>Revenue by region</h2><div class="ch"><canvas id="c2"></canvas></div></div>
+ <div class="card g6"><h2>Top 5 products</h2><div class="ch"><canvas id="c3"></canvas></div></div>
+ <div class="card g6"><h2>Revenue by category</h2><div class="ch"><canvas id="c4"></canvas></div></div>
+ <div class="card g6"><h2>Top 5 customers</h2><table id="cust"></table></div>
+ <div class="card g6"><h2>Insights</h2><ul id="ins"></ul></div>
+</section>
+<p class="hint">Your file needs a date column and a revenue or sales column. Region, category, product, customer and quantity columns are picked up automatically when their names match.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+let raw=[],charts={};
+const fmt=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const cmp=n=>'₹'+new Intl.NumberFormat('en-IN',{notation:'compact',maximumFractionDigits:1}).format(n);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const lbl=ym=>MN[+ym.slice(5)-1]+' '+ym.slice(2,4);
+
+function sample(){
+ let s=42;const r=()=>(s=s*16807%2147483647)/2147483647;
+ const P={Electronics:{Laptop:62000,Headphones:4500,Smartwatch:12500,Tablet:28000},Furniture:{Desk:14500,Chair:7800,Bookshelf:9200},Office:{'Notebook pack':650,Printer:11800,'Pen set':380}};
+ const R=['North','South','East','West'],C=['Aarav Traders','Bright Mart','Cora Retail','Delta Supplies','Evergreen Co','Futura Ltd','Globe Stores','Hexa Mart'];
+ const out=[];
+ for(let i=0;i<720;i++){
+  const m=Math.floor(i/720*23),d=new Date(2025,m,1+Math.floor(r()*27));
+  const cat=Object.keys(P)[Math.floor(r()*3)],pr=Object.keys(P[cat]),p=pr[Math.floor(r()*pr.length)];
+  const u=1+Math.floor(r()*(cat==='Office'?30:4)),g=1+m*0.018+(d.getMonth()>=9?0.25:0);
+  out.push({Date:d,Region:R[Math.floor(r()*r()*4)],Category:cat,Product:p,Customer:C[Math.floor(r()*C.length)],Quantity:u,Revenue:Math.round(P[cat][p]*u*g*(0.9+r()*0.2))});
+ }
+ return out;
+}
+function norm(list){
+ const k=Object.keys(list[0]||{}),f=re=>k.find(x=>re.test(x));
+ const m={d:f(/date|day/i),rg:f(/region|state|zone|area/i),ct:f(/categ|segment/i),pr:f(/product|item|sku/i),cu:f(/customer|client|buyer/i),u:f(/unit|qty|quant/i),rv:f(/revenue|sales|amount|total/i)};
+ if(!m.d||!m.rv)throw new Error('Could not find a Date column and a Revenue/Sales column in this file.');
+ const out=list.map(o=>{const d=new Date(o[m.d]);return{d,ym:isNaN(d)?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),y:d.getFullYear(),
+  region:m.rg?String(o[m.rg]):'All',category:m.ct?String(o[m.ct]):'All',product:m.pr?String(o[m.pr]):'All',customer:m.cu?String(o[m.cu]):'All',
+  units:m.u?(+o[m.u]||0):1,rev:+String(o[m.rv]).replace(/[^0-9.-]/g,'')||0}}).filter(x=>x.ym&&x.rev);
+ if(!out.length)throw new Error('No valid rows found. Check the date and revenue values.');
+ return out;
+}
+function load(list,name){
+ try{raw=norm(list);$('#msg').textContent='';$('#src').textContent=name+' · '+raw.length.toLocaleString('en-IN')+' rows';}
+ catch(e){$('#msg').textContent=e.message;return}
+ const opts=(id,all,key)=>{const v=[...new Set(raw.map(x=>x[key]))].sort();$(id).innerHTML='<option value="all">'+all+'</option>'+v.map(x=>`<option>${x}</option>`).join('')};
+ opts('#fy','All years','y');opts('#fr','All regions','region');opts('#fc','All categories','category');
+ render();
+}
+const grp=(a,k)=>{const m=new Map();a.forEach(x=>m.set(x[k],(m.get(x[k])||0)+x.rev));return[...m]};
+function draw(id,type,labels,data,o={}){
+ charts[id]&&charts[id].destroy();
+ const cols=[css('--c1'),css('--c2'),css('--c3'),css('--c4'),css('--c5')];
+ const pie=type==='doughnut';
+ charts[id]=new Chart($('#'+id),{type,data:{labels,datasets:[{data,backgroundColor:pie?cols:(type==='line'?css('--c1')+'26':cols[o.ci||0]),borderColor:pie?css('--card'):cols[o.ci||0],borderWidth:pie?2:(type==='line'?2.5:0),fill:type==='line',tension:.3,pointRadius:type==='line'?2:0,borderRadius:3}]},
+ options:{responsive:true,maintainAspectRatio:false,indexAxis:o.h?'y':'x',plugins:{legend:{display:pie,position:'bottom',labels:{color:css('--mut'),boxWidth:10}},tooltip:{callbacks:{label:c=>' '+fmt(c.parsed.y??c.parsed.x??c.parsed)}}},
+ scales:pie?{}:{x:{ticks:{color:css('--mut'),maxTicksLimit:o.h?6:8,callback:o.h?v=>cmp(v):undefined},grid:{display:!!o.h,color:css('--bd')}},y:{ticks:{color:css('--mut'),callback:o.h?undefined:v=>cmp(v)},grid:{color:css('--bd')},beginAtZero:true}}}});
+}
+function render(){
+ const y=$('#fy').value,rg=$('#fr').value,ct=$('#fc').value;
+ const rows=raw.filter(r=>(y==='all'||r.y==y)&&(rg==='all'||r.region===rg)&&(ct==='all'||r.category===ct));
+ const rev=rows.reduce((s,r)=>s+r.rev,0),units=rows.reduce((s,r)=>s+r.units,0);
+ const mon=grp(rows,'ym').sort((a,b)=>a[0]<b[0]?-1:1),srt=a=>a.sort((a,b)=>b[1]-a[1]);
+ const prod=srt(grp(rows,'product')),reg=srt(grp(rows,'region')),cat=srt(grp(rows,'category')),cus=srt(grp(rows,'customer'));
+ let g='–',gc='';
+ if(mon.length>1){const a=mon[mon.length-1][1],b=mon[mon.length-2][1],p=(a-b)/b*100;g=(p>=0?'+':'')+p.toFixed(1)+'%';gc=p>=0?'up':'dn'}
+ const K=[['Total revenue',fmt(rev)],['Orders',rows.length.toLocaleString('en-IN')],['Units sold',units.toLocaleString('en-IN')],['Average order value',rows.length?fmt(rev/rows.length):'–'],['Latest month vs previous',`<span class="${gc}" style="font-size:inherit;color:inherit">${g}</span>`]];
+ $('#kpis').innerHTML=K.map(k=>`<div class="card kpi"><span>${k[0]}</span><b class="${k[0].startsWith('Latest')?gc:''}">${k[1]}</b></div>`).join('');
+ draw('c1','line',mon.map(x=>lbl(x[0])),mon.map(x=>x[1]));
+ draw('c2','doughnut',reg.map(x=>x[0]),reg.map(x=>x[1]));
+ draw('c3','bar',prod.slice(0,5).map(x=>x[0]),prod.slice(0,5).map(x=>x[1]),{h:1,ci:2});
+ draw('c4','bar',cat.map(x=>x[0]),cat.map(x=>x[1]),{ci:1});
+ const mx=cus[0]?cus[0][1]:1;
+ $('#cust').innerHTML=cus.slice(0,5).map(c=>`<tr><td>${c[0]}<div class="sh"><i style="width:${c[1]/mx*100}%"></i></div></td><td>${fmt(c[1])}</td></tr>`).join('');
+ const I=[];
+ if(rows.length){
+  const best=[...mon].sort((a,b)=>b[1]-a[1])[0];
+  I.push(`Best month: <b>${lbl(best[0])}</b> with ${fmt(best[1])}.`);
+  I.push(`<b>${prod[0][0]}</b> is the top product, ${(prod[0][1]/rev*100).toFixed(0)}% of revenue.`);
+  if(reg.length>1)I.push(`<b>${reg[0][0]}</b> leads regions at ${(reg[0][1]/rev*100).toFixed(0)}%; <b>${reg[reg.length-1][0]}</b> is lowest at ${(reg[reg.length-1][1]/rev*100).toFixed(0)}%.`);
+  const t5=cus.slice(0,5).reduce((s,c)=>s+c[1],0);
+  I.push(`Top 5 customers bring in ${(t5/rev*100).toFixed(0)}% of revenue.`);
+ }else I.push('No rows match these filters. Reset a slicer to see data.');
+ $('#ins').innerHTML=I.map(x=>'<li>'+x+'</li>').join('');
+}
+['fy','fr','fc'].forEach(i=>$('#'+i).addEventListener('change',render));
+$('#smp').onclick=()=>load(sample(),'Sample data');
+$('#file').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+  load(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}),f.name);
+ }catch(err){$('#msg').textContent='Could not read this file. Try saving it as .xlsx or .csv.'}
+ e.target.value='';
+});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>raw.length&&render());
+load(sample(),'Sample data');
+</script>
+</body>
+</html>
